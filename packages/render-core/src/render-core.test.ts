@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -29,10 +30,15 @@ import type {
   CommandOptions,
 } from './runtime.js';
 import {
+  MAC_KDENLIVE_APP_EXECUTABLES,
   MeltExecutionCoordinator,
   MeltExecutionError,
   SpawnCommandExecutor,
+  macAppBundleOf,
+  macBundleMeltEnvironment,
+  resolveRuntimeExecutable,
   runtimeEnvironment,
+  runtimeSearchRoots,
 } from './runtime.js';
 import { verifyOutput } from './verify.js';
 
@@ -300,6 +306,57 @@ describe('export profiles', () => {
   });
 });
 
+describe('runtime executable discovery', () => {
+  it('searches Kdenlive.app, then Homebrew, then Unix prefixes on macOS', () => {
+    const roots = runtimeSearchRoots('darwin', {}, '/Users/editor');
+    expect(roots).toEqual([
+      MAC_KDENLIVE_APP_EXECUTABLES,
+      `/Users/editor${MAC_KDENLIVE_APP_EXECUTABLES}`,
+      '/opt/homebrew',
+      '/usr',
+      '/usr/local',
+      '/opt/kdenlive',
+    ]);
+  });
+
+  it('puts explicit roots ahead of the macOS defaults', () => {
+    const roots = runtimeSearchRoots(
+      'darwin',
+      { KDENLIVE_ROOT: '/custom/kdenlive', MLT_ROOT: '/custom/mlt' },
+      '/Users/editor',
+    );
+    expect(roots.slice(0, 3)).toEqual([
+      '/custom/kdenlive',
+      '/custom/mlt',
+      MAC_KDENLIVE_APP_EXECUTABLES,
+    ]);
+  });
+
+  it('keeps macOS paths out of Linux and Windows searches', () => {
+    for (const platform of ['linux', 'win32'] as const) {
+      const roots = runtimeSearchRoots(platform, {}, '/home/editor');
+      expect(roots.some((root) => root.includes('Kdenlive.app'))).toBe(false);
+      expect(roots).not.toContain('/opt/homebrew');
+    }
+  });
+
+  it.runIf(
+    process.platform === 'darwin' &&
+      process.env.MELT_PATH === undefined &&
+      process.env.KDENLIVE_ROOT === undefined &&
+      process.env.MLT_ROOT === undefined &&
+      existsSync(join(MAC_KDENLIVE_APP_EXECUTABLES, 'melt')),
+  )('resolves melt and ffmpeg from an installed Kdenlive.app', () => {
+    expect(resolveRuntimeExecutable('melt')).toBe(
+      join(MAC_KDENLIVE_APP_EXECUTABLES, 'melt'),
+    );
+    if (process.env.FFMPEG_PATH === undefined)
+      expect(resolveRuntimeExecutable('ffmpeg')).toBe(
+        join(MAC_KDENLIVE_APP_EXECUTABLES, 'ffmpeg'),
+      );
+  });
+});
+
 describe('runtime process isolation', () => {
   it('does not forward arbitrary parent secrets', async () => {
     process.env.KDENLIVE_MCP_TEST_SECRET = 'must-not-leak';
@@ -329,6 +386,49 @@ describe('runtime process isolation', () => {
       } finally {
         delete process.env.MLT_REPOSITORY;
         delete process.env.QT_PLUGIN_PATH;
+      }
+    },
+  );
+
+  it('pins a macOS bundled melt to its own MLT plugins and data', () => {
+    expect(
+      macAppBundleOf('/Users/a/Applications/Kdenlive.app/Contents/MacOS/melt'),
+    ).toBe('/Users/a/Applications/Kdenlive.app');
+    expect(macAppBundleOf('/opt/homebrew/bin/melt')).toBeUndefined();
+    const env = macBundleMeltEnvironment('/Applications/Kdenlive.app', {});
+    expect(env).toEqual({
+      MLT_REPOSITORY: '/Applications/Kdenlive.app/Contents/PlugIns/mlt',
+      MLT_DATA: '/Applications/Kdenlive.app/Contents/Resources/mlt',
+      MLT_PROFILES_PATH:
+        '/Applications/Kdenlive.app/Contents/Resources/mlt/profiles',
+      MLT_PRESETS_PATH:
+        '/Applications/Kdenlive.app/Contents/Resources/mlt/presets',
+      LC_ALL: 'en_US.UTF-8',
+    });
+    expect(
+      macBundleMeltEnvironment('/Applications/Kdenlive.app', {
+        LANG: 'de_DE.UTF-8',
+      }).LC_ALL,
+    ).toBeUndefined();
+  });
+
+  it.runIf(process.platform === 'darwin')(
+    'overrides host MLT paths for a bundled melt but not for ffmpeg',
+    () => {
+      process.env.MLT_REPOSITORY = '/opt/homebrew/lib/mlt';
+      try {
+        const app = MAC_KDENLIVE_APP_EXECUTABLES;
+        expect(runtimeEnvironment(`${app}/melt`).MLT_REPOSITORY).toBe(
+          '/Applications/Kdenlive.app/Contents/PlugIns/mlt',
+        );
+        expect(runtimeEnvironment(`${app}/ffmpeg`).MLT_REPOSITORY).toBe(
+          '/opt/homebrew/lib/mlt',
+        );
+        expect(
+          runtimeEnvironment('/opt/homebrew/bin/melt').MLT_REPOSITORY,
+        ).toBe('/opt/homebrew/lib/mlt');
+      } finally {
+        delete process.env.MLT_REPOSITORY;
       }
     },
   );

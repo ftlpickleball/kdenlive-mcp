@@ -1,4 +1,4 @@
-export { probeCapabilities } from './probe.js';
+export { probeCapabilities, probeSearchRoots } from './probe.js';
 export { capabilitySnapshotSchema, type CapabilitySnapshot } from './schema.js';
 export {
   SpawnCommandRunner,

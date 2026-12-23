@@ -39,8 +39,12 @@ export {
   type VerificationReport,
 } from './verify.js';
 export {
+  MAC_KDENLIVE_APP_EXECUTABLES,
+  macAppBundleOf,
+  macBundleMeltEnvironment,
   resolveRuntimeExecutable,
   runtimeEnvironment,
+  runtimeSearchRoots,
   MeltExecutionCoordinator,
   MeltExecutionError,
   processSandboxDirectory,

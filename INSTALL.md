@@ -1,6 +1,8 @@
 # Installation
 
-Kdenlive MCP runs on Windows and Linux. Release archives contain the MCP server
+Kdenlive MCP runs on Windows and Linux, with alpha support for macOS on Apple
+silicon (see [macOS source install](#macos-source-install-alpha)). Release
+archives contain the MCP server
 and its Node dependencies. They intentionally do not redistribute Node,
 Kdenlive, MLT, or FFmpeg in the first public release.
 
@@ -9,7 +11,8 @@ Kdenlive, MLT, or FFmpeg in the first public release.
 - Node.js 22 or newer (runs the server).
 - Bun 1.3 or newer (installs dependencies and builds source installs only).
 - Kdenlive with MLT, or separate `melt`, `ffmpeg`, and `ffprobe` executables.
-- Windows x64 or Linux x64. Other architectures are not release-tested yet.
+- Windows x64 or Linux x64. macOS arm64 is alpha. Other architectures are not
+  release-tested yet.
 
 The tested Windows setup is Kdenlive 26.04.2 installed in
 `C:\Program Files\Kdenlive`. Linux CI tests the distribution against the Ubuntu
@@ -46,6 +49,27 @@ The default install root is `~/.local/share/kdenlive-mcp`. Set
 `KDENLIVE_MCP_INSTALL_DIR` to override it. Uninstall with
 `./scripts/uninstall.sh`.
 
+## macOS source install (alpha)
+
+Install Kdenlive.app into `/Applications` or `~/Applications`. It bundles
+`melt`, `ffmpeg`, and `ffprobe`, so no separate FFmpeg or MLT install and no
+environment variables are needed. Then:
+
+```sh
+./scripts/install.sh
+~/.local/share/kdenlive-mcp/kdenlive-mcp-*-macos-*/kdenlive-mcp --doctor
+```
+
+The installer builds a `macos-<arch>` archive and installs it under
+`~/.local/share/kdenlive-mcp`. When `melt` runs from a `.app` bundle, the server
+sets `MLT_REPOSITORY`, `MLT_DATA`, `MLT_PROFILES_PATH`, and `MLT_PRESETS_PATH` to
+that bundle and renders Qt titles offscreen, so host MLT variables (for example
+from Homebrew MLT) cannot load mismatched plugins. 3D LUTs and luma wipes are
+read from the bundle and `~/Library/Application Support/kdenlive`.
+
+Alpha means one tested machine and no macOS CI. Run `--doctor` first and report
+problems with its output.
+
 ## Release archive install
 
 Download the archive and matching `.sha256` file from GitHub Releases. Verify the
@@ -71,8 +95,11 @@ No Kdenlive path is normally required. Discovery checks, in order:
 1. `MELT_PATH`, `FFMPEG_PATH`, and `FFPROBE_PATH` as an executable file or a containing directory.
 2. `KDENLIVE_ROOT` and `MLT_ROOT`.
 3. Standard Windows system and per-user Kdenlive directories.
-4. Linux `/usr`, `/usr/local`, `/opt/kdenlive`, and AppImage `APPDIR`.
-5. `PATH`.
+4. AppImage `APPDIR`.
+5. macOS `/Applications/Kdenlive.app/Contents/MacOS`,
+   `~/Applications/Kdenlive.app/Contents/MacOS`, and `/opt/homebrew`.
+6. `/usr`, `/usr/local`, and `/opt/kdenlive` (Linux and macOS).
+7. `PATH`.
 
 For a portable Kdenlive installation:
 
@@ -106,6 +133,14 @@ Claude Code (user scope, Linux example):
 claude mcp add kdenlive --scope user -- \
   ~/.local/share/kdenlive-mcp/kdenlive-mcp-1.1.1-linux-x64/kdenlive-mcp \
   --root ~/Videos --client-id claude-code
+```
+
+Claude Code (user scope, macOS example):
+
+```sh
+claude mcp add kdenlive --scope user -- \
+  ~/.local/share/kdenlive-mcp/kdenlive-mcp-1.2.1-macos-arm64/kdenlive-mcp \
+  --root ~/Movies --client-id claude-code
 ```
 
 Claude Desktop and Cursor examples are in [examples](examples). Their config-file

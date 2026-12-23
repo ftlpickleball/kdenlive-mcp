@@ -47,7 +47,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 kdenlive-mcp --doctor
 ```
 
-Linux:
+Linux, or macOS (alpha, Apple silicon, with Kdenlive.app installed):
 
 ```sh
 git clone https://github.com/felixkarevo/kdenlive-mcp.git
@@ -55,6 +55,9 @@ cd kdenlive-mcp
 ./scripts/install.sh
 ~/.local/share/kdenlive-mcp/kdenlive-mcp-*/kdenlive-mcp --doctor
 ```
+
+macOS support is alpha: it is tested on one machine and has no CI yet. See
+[runtime support](docs/runtime-support.md).
 
 Then add the stdio command to your MCP client with an absolute allowed root:
 

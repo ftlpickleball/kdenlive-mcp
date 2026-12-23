@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { probeCapabilities } from './probe.js';
+import { probeCapabilities, probeSearchRoots } from './probe.js';
 import type { CommandResult, CommandRunner } from './runner.js';
 
 class FixtureRunner implements CommandRunner {
@@ -53,6 +53,25 @@ describe('probeCapabilities', () => {
     expect(snapshot.generatedAt).toBe('2026-01-01T00:00:00.000Z');
     expect(snapshot.ffmpeg.hardwareEncoders).toEqual(['h264_nvenc']);
     expect(snapshot.mlt.producers).toContain('avformat');
+  });
+
+  it('orders explicit roots, Kdenlive.app, then Homebrew on macOS', () => {
+    expect(
+      probeSearchRoots({ KDENLIVE_ROOT: '/custom' }, 'darwin', '/Users/a'),
+    ).toEqual([
+      '/custom',
+      '/Applications/Kdenlive.app/Contents/MacOS',
+      '/Users/a/Applications/Kdenlive.app/Contents/MacOS',
+      '/opt/homebrew',
+      '/usr',
+      '/usr/local',
+      '/opt/kdenlive',
+    ]);
+    expect(probeSearchRoots({}, 'linux', '/home/a')).toEqual([
+      '/usr',
+      '/usr/local',
+      '/opt/kdenlive',
+    ]);
   });
 
   it('reports missing configured executables without running commands', async () => {

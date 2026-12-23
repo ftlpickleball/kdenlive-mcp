@@ -70,9 +70,19 @@ import {
   probeCapabilities,
 } from '@kdenlive-mcp/runtime-probe';
 
-/** Existing Kdenlive data directories that hold the named resource kind. */
-function kdenliveDataDirectories(kind: 'luts' | 'lumas'): string[] {
-  const home = homedir();
+/** Kdenlive data roots (parents of `luts/` and `lumas/`) for a platform. */
+export function kdenliveDataRoots(
+  platform: NodeJS.Platform = process.platform,
+  home: string = homedir(),
+): string[] {
+  if (platform === 'darwin')
+    return [
+      join(home, 'Library/Application Support/kdenlive'),
+      '/Applications/Kdenlive.app/Contents/Resources',
+      join(home, 'Applications/Kdenlive.app/Contents/Resources'),
+      '/opt/homebrew/share/kdenlive',
+      '/usr/local/share/kdenlive',
+    ];
   return [
     join(home, '.local/share/kdenlive'),
     join(home, 'snap/kdenlive/current/.local/share/kdenlive'),
@@ -81,7 +91,12 @@ function kdenliveDataDirectories(kind: 'luts' | 'lumas'): string[] {
     '/usr/local/share/kdenlive',
     '/snap/kdenlive/current/usr/share/kdenlive',
     '/var/lib/flatpak/app/org.kde.kdenlive/current/active/files/share/kdenlive',
-  ]
+  ];
+}
+
+/** Existing Kdenlive data directories that hold the named resource kind. */
+function kdenliveDataDirectories(kind: 'luts' | 'lumas'): string[] {
+  return kdenliveDataRoots()
     .map((root) => join(root, kind))
     .filter((path) => existsSync(path));
 }

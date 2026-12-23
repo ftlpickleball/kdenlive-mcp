@@ -18,6 +18,29 @@ export interface DoctorReport {
   readonly capabilities: Awaited<ReturnType<typeof probeCapabilities>>;
 }
 
+/** Install guidance for a missing runtime executable on the given platform. */
+export function runtimeFixHint(
+  id: 'ffmpeg' | 'ffprobe' | 'melt',
+  platform: NodeJS.Platform = process.platform,
+): string {
+  if (platform === 'darwin')
+    return id === 'melt'
+      ? 'Install Kdenlive.app into /Applications or ~/Applications (it bundles melt, ffmpeg, and ffprobe), or set KDENLIVE_ROOT, MLT_ROOT, or MELT_PATH.'
+      : `Install Kdenlive.app (it bundles ${id}), run brew install ffmpeg, or set ${id.toUpperCase()}_PATH.`;
+  return id === 'melt'
+    ? 'Install Kdenlive/MLT or set KDENLIVE_ROOT, MLT_ROOT, or MELT_PATH. Snap and Flatpak Kdenlive builds keep melt sandboxed; install the distribution melt package as well.'
+    : `Install FFmpeg or set ${id.toUpperCase()}_PATH.`;
+}
+
+/** Install guidance for missing frei0r color effects on the given platform. */
+export function frei0rFixHint(
+  platform: NodeJS.Platform = process.platform,
+): string {
+  return platform === 'darwin'
+    ? 'Point KDENLIVE_ROOT at Kdenlive.app/Contents/MacOS; its bundled MLT ships the frei0r plugins.'
+    : 'Install the frei0r plugins for MLT (Debian/Ubuntu: sudo apt install frei0r-plugins; Fedora: frei0r-plugins).';
+}
+
 export async function runDoctor(): Promise<DoctorReport> {
   const capabilities = await probeCapabilities({
     runner: new SpawnCommandRunner(),
@@ -54,10 +77,7 @@ export async function runDoctor(): Promise<DoctorReport> {
             id,
             status: 'fail',
             message: `${id} was not discovered or could not run`,
-            fix:
-              id === 'melt'
-                ? 'Install Kdenlive/MLT or set KDENLIVE_ROOT, MLT_ROOT, or MELT_PATH. Snap and Flatpak Kdenlive builds keep melt sandboxed; install the distribution melt package as well.'
-                : `Install FFmpeg or set ${id.toUpperCase()}_PATH.`,
+            fix: runtimeFixHint(id),
           },
     );
   }
@@ -135,7 +155,7 @@ export async function runDoctor(): Promise<DoctorReport> {
             status: 'warning',
             message: `${String(missing.length)} of ${String(colorEffects.length)} Kdenlive color correction effects are unavailable: ${missing.map((effect) => effect.kdenliveId).join(', ')}`,
             fix: missingFrei0r
-              ? 'Install the frei0r plugins for MLT (Debian/Ubuntu: sudo apt install frei0r-plugins; Fedora: frei0r-plugins).'
+              ? frei0rFixHint()
               : 'Use a complete Kdenlive/MLT installation with avfilter and plus modules.',
           },
     );

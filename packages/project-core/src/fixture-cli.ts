@@ -220,6 +220,7 @@ async function main(): Promise<void> {
     process.platform === 'win32' && process.env.ProgramFiles !== undefined
       ? join(process.env.ProgramFiles, 'Kdenlive', 'bin', 'ffmpeg.exe')
       : null;
+  const standardMacFfmpeg = '/Applications/Kdenlive.app/Contents/MacOS/ffmpeg';
   const configured =
     process.env.FFMPEG_PATH ??
     (process.env.KDENLIVE_ROOT === undefined
@@ -231,6 +232,9 @@ async function main(): Promise<void> {
         )) ??
     (standardWindowsFfmpeg !== null && existsSync(standardWindowsFfmpeg)
       ? standardWindowsFfmpeg
+      : undefined) ??
+    (process.platform === 'darwin' && existsSync(standardMacFfmpeg)
+      ? standardMacFfmpeg
       : undefined);
   const ffmpeg =
     configured ??
