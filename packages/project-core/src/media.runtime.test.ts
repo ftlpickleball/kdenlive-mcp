@@ -14,8 +14,15 @@ const standardWindowsFfprobe =
   process.platform === 'win32' && process.env.ProgramFiles !== undefined
     ? join(process.env.ProgramFiles, 'Kdenlive', 'bin', 'ffprobe.exe')
     : null;
+const standardMacFfprobe =
+  process.platform === 'darwin'
+    ? '/Applications/Kdenlive.app/Contents/MacOS/ffprobe'
+    : null;
 const ffprobePath =
-  process.env.FFPROBE_PATH ?? standardWindowsFfprobe ?? 'ffprobe';
+  process.env.FFPROBE_PATH ??
+  standardWindowsFfprobe ??
+  standardMacFfprobe ??
+  'ffprobe';
 const runtimeDescribe = runtimeRequested ? describe : describe.skip;
 const root = resolve(import.meta.dirname, '../../..');
 const fixtureMedia = join(root, 'artifacts', 'milestone-1-fixtures', 'media');

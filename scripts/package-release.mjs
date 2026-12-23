@@ -19,11 +19,18 @@ const packageJson = JSON.parse(
   await readFile(join(root, 'package.json'), 'utf8'),
 );
 const platformArgument = process.argv.indexOf('--platform');
+const hostPlatform = {
+  win32: 'windows',
+  darwin: 'macos',
+  linux: 'linux',
+}[process.platform];
 const platform =
-  platformArgument < 0 ? process.platform : process.argv[platformArgument + 1];
-if (platform !== 'windows' && platform !== 'linux') {
-  throw new Error('--platform must be windows or linux');
+  platformArgument < 0 ? hostPlatform : process.argv[platformArgument + 1];
+if (platform !== 'windows' && platform !== 'linux' && platform !== 'macos') {
+  throw new Error('--platform must be windows, linux, or macos');
 }
+// The archive is pure JavaScript; only macOS is labeled with the host arch.
+const archiveArch = platform === 'macos' ? process.arch : 'x64';
 const outputArgument = process.argv.indexOf('--output');
 const output = resolve(
   root,
@@ -31,7 +38,7 @@ const output = resolve(
     ? 'artifacts/release'
     : process.argv[outputArgument + 1],
 );
-const archiveName = `kdenlive-mcp-${packageJson.version}-${platform}-x64`;
+const archiveName = `kdenlive-mcp-${packageJson.version}-${platform}-${archiveArch}`;
 const stage = join(output, archiveName);
 
 function bunExecutable() {

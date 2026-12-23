@@ -1,4 +1,4 @@
-import { arch, platform } from 'node:os';
+import { arch, homedir, platform } from 'node:os';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -20,6 +20,39 @@ interface ProbeOptions {
   readonly runner: CommandRunner;
 }
 
+const MAC_KDENLIVE_APP_EXECUTABLES =
+  '/Applications/Kdenlive.app/Contents/MacOS';
+
+/** Must match `runtimeSearchRoots` in render-core so doctor and renderer agree. */
+export function probeSearchRoots(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform,
+  home: string = homedir(),
+): string[] {
+  const windows = platform === 'win32';
+  const mac = platform === 'darwin';
+  return [
+    env.KDENLIVE_ROOT,
+    env.MLT_ROOT,
+    windows && env.ProgramFiles !== undefined
+      ? join(env.ProgramFiles, 'Kdenlive')
+      : undefined,
+    windows && env['ProgramFiles(x86)'] !== undefined
+      ? join(env['ProgramFiles(x86)'], 'Kdenlive')
+      : undefined,
+    windows && env.LOCALAPPDATA !== undefined
+      ? join(env.LOCALAPPDATA, 'Programs', 'Kdenlive')
+      : undefined,
+    env.APPDIR,
+    mac ? MAC_KDENLIVE_APP_EXECUTABLES : undefined,
+    mac ? join(home, MAC_KDENLIVE_APP_EXECUTABLES) : undefined,
+    mac ? '/opt/homebrew' : undefined,
+    windows ? undefined : '/usr',
+    windows ? undefined : '/usr/local',
+    windows ? undefined : '/opt/kdenlive',
+  ].filter((root): root is string => root !== undefined && root !== '');
+}
+
 function configuredRuntimePath(
   env: NodeJS.ProcessEnv,
   explicitName: 'FFMPEG_PATH' | 'FFPROBE_PATH' | 'MELT_PATH',
@@ -27,26 +60,9 @@ function configuredRuntimePath(
 ): string | undefined {
   const explicit = env[explicitName];
   if (explicit !== undefined) return explicit;
-  const roots = [
-    env.KDENLIVE_ROOT,
-    env.MLT_ROOT,
-    process.platform === 'win32' && env.ProgramFiles !== undefined
-      ? join(env.ProgramFiles, 'Kdenlive')
-      : undefined,
-    process.platform === 'win32' && env['ProgramFiles(x86)'] !== undefined
-      ? join(env['ProgramFiles(x86)'], 'Kdenlive')
-      : undefined,
-    process.platform === 'win32' && env.LOCALAPPDATA !== undefined
-      ? join(env.LOCALAPPDATA, 'Programs', 'Kdenlive')
-      : undefined,
-    env.APPDIR,
-    process.platform !== 'win32' ? '/usr' : undefined,
-    process.platform !== 'win32' ? '/usr/local' : undefined,
-    process.platform !== 'win32' ? '/opt/kdenlive' : undefined,
-  ].filter((root): root is string => root !== undefined && root !== '');
   const fileName =
     process.platform === 'win32' ? `${executable}.exe` : executable;
-  for (const root of roots) {
+  for (const root of probeSearchRoots(env)) {
     for (const candidate of [
       join(root, 'bin', fileName),
       join(root, fileName),

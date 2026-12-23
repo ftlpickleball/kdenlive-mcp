@@ -7,7 +7,8 @@ outputs using the Kdenlive/MLT and FFmpeg installation already on your computer.
 
 > This is a fork of [AMMIROSOH/Kdenlive-mcp](https://github.com/AMMIROSOH/Kdenlive-mcp)
 > that uses Bun instead of pnpm for dependency management and scripts. The server
-> itself still runs on Node.js.
+> itself still runs on Node.js. This fork (ftlpickleball) adds alpha macOS
+> support.
 
 > Public preview: Milestones 0-4, 6, and 7 are implemented. Local AI analysis
 > (Milestone 5) remains planned and unavailable.
@@ -47,14 +48,17 @@ Set-ExecutionPolicy -Scope Process Bypass
 kdenlive-mcp --doctor
 ```
 
-Linux:
+Linux, or macOS (alpha, Apple silicon, with Kdenlive.app installed):
 
 ```sh
-git clone https://github.com/felixkarevo/kdenlive-mcp.git
+git clone https://github.com/ftlpickleball/kdenlive-mcp.git
 cd kdenlive-mcp
 ./scripts/install.sh
 ~/.local/share/kdenlive-mcp/kdenlive-mcp-*/kdenlive-mcp --doctor
 ```
+
+macOS support is alpha: it is tested on one machine and has no CI yet. See
+[runtime support](docs/runtime-support.md).
 
 Then add the stdio command to your MCP client with an absolute allowed root:
 

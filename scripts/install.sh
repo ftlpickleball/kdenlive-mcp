@@ -10,11 +10,16 @@ NODE_MAJOR=$(node --version | sed 's/^v//' | cut -d. -f1)
 [ "$NODE_MAJOR" -ge 22 ] || { echo "Node.js 22 or newer is required; found $(node --version)." >&2; exit 1; }
 command -v bun >/dev/null 2>&1 || { echo 'Bun is required: https://bun.sh/docs/installation' >&2; exit 1; }
 
+case "$(uname -s)" in
+  Darwin) PLATFORM=macos ;;
+  *) PLATFORM=linux ;;
+esac
+
 cd "$REPO_ROOT"
 bun install --frozen-lockfile
-bun run package:release --platform linux --output artifacts/release
-ARCHIVE=$(find "$REPO_ROOT/artifacts/release" -maxdepth 1 -name 'kdenlive-mcp-*-linux-x64.tar.gz' -print | sort | tail -n 1)
-[ -n "$ARCHIVE" ] || { echo 'Linux release archive was not created.' >&2; exit 1; }
+bun run package:release --platform "$PLATFORM" --output artifacts/release
+ARCHIVE=$(find "$REPO_ROOT/artifacts/release" -maxdepth 1 -name "kdenlive-mcp-*-$PLATFORM-*.tar.gz" -print | sort | tail -n 1)
+[ -n "$ARCHIVE" ] || { echo "$PLATFORM release archive was not created." >&2; exit 1; }
 rm -rf "$INSTALL_DIR"
 mkdir -p "$INSTALL_DIR"
 tar -xzf "$ARCHIVE" -C "$INSTALL_DIR"

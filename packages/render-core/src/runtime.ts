@@ -2,10 +2,14 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { open, readFile, unlink } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 
 export type RuntimeExecutable = 'ffmpeg' | 'ffprobe' | 'melt';
+
+/** Bundle directory holding melt, ffmpeg and ffprobe in Kdenlive.app. */
+export const MAC_KDENLIVE_APP_EXECUTABLES =
+  '/Applications/Kdenlive.app/Contents/MacOS';
 
 function executableFile(path: string): boolean {
   try {
@@ -13,6 +17,39 @@ function executableFile(path: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Install roots searched for melt/ffmpeg/ffprobe, in priority order. On macOS
+ * Kdenlive.app comes first so melt and ffmpeg resolve to matched builds.
+ */
+export function runtimeSearchRoots(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+): string[] {
+  const windows = platform === 'win32';
+  const mac = platform === 'darwin';
+  return [
+    env.KDENLIVE_ROOT,
+    env.MLT_ROOT,
+    windows && env.ProgramFiles !== undefined
+      ? join(env.ProgramFiles, 'Kdenlive')
+      : undefined,
+    windows && env['ProgramFiles(x86)'] !== undefined
+      ? join(env['ProgramFiles(x86)'], 'Kdenlive')
+      : undefined,
+    windows && env.LOCALAPPDATA !== undefined
+      ? join(env.LOCALAPPDATA, 'Programs', 'Kdenlive')
+      : undefined,
+    env.APPDIR,
+    mac ? MAC_KDENLIVE_APP_EXECUTABLES : undefined,
+    mac ? join(home, MAC_KDENLIVE_APP_EXECUTABLES) : undefined,
+    mac ? '/opt/homebrew' : undefined,
+    windows ? undefined : '/usr',
+    windows ? undefined : '/usr/local',
+    windows ? undefined : '/opt/kdenlive',
+  ].filter((root): root is string => root !== undefined && root !== '');
 }
 
 export function resolveRuntimeExecutable(name: RuntimeExecutable): string {
@@ -29,25 +66,7 @@ export function resolveRuntimeExecutable(name: RuntimeExecutable): string {
     }
     return configured;
   }
-  const roots = [
-    process.env.KDENLIVE_ROOT,
-    process.env.MLT_ROOT,
-    process.platform === 'win32' && process.env.ProgramFiles !== undefined
-      ? join(process.env.ProgramFiles, 'Kdenlive')
-      : undefined,
-    process.platform === 'win32' &&
-    process.env['ProgramFiles(x86)'] !== undefined
-      ? join(process.env['ProgramFiles(x86)'], 'Kdenlive')
-      : undefined,
-    process.platform === 'win32' && process.env.LOCALAPPDATA !== undefined
-      ? join(process.env.LOCALAPPDATA, 'Programs', 'Kdenlive')
-      : undefined,
-    process.env.APPDIR,
-    process.platform !== 'win32' ? '/usr' : undefined,
-    process.platform !== 'win32' ? '/usr/local' : undefined,
-    process.platform !== 'win32' ? '/opt/kdenlive' : undefined,
-  ].filter((root): root is string => root !== undefined && root !== '');
-  for (const root of roots) {
+  for (const root of runtimeSearchRoots()) {
     for (const candidate of [
       join(root, 'bin', fileName),
       join(root, fileName),
@@ -117,6 +136,31 @@ const ALLOWED_ENVIRONMENT = new Set([
   'WINDIR',
 ]);
 
+/** `/x/Kdenlive.app` for `/x/Kdenlive.app/Contents/MacOS/melt`, else undefined. */
+export function macAppBundleOf(executable: string): string | undefined {
+  return /^(.+\.app)\/Contents\/MacOS\/[^/]+$/u.exec(executable)?.[1];
+}
+
+/**
+ * Pins a bundled melt to its own MLT plugins and data, overriding host MLT_*
+ * (e.g. Homebrew MLT) that would load incompatible modules.
+ */
+export function macBundleMeltEnvironment(
+  bundle: string,
+  environment: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+  const data = join(bundle, 'Contents/Resources/mlt');
+  return {
+    MLT_REPOSITORY: join(bundle, 'Contents/PlugIns/mlt'),
+    MLT_DATA: data,
+    MLT_PROFILES_PATH: join(data, 'profiles'),
+    MLT_PRESETS_PATH: join(data, 'presets'),
+    ...(environment.LC_ALL === undefined && environment.LANG === undefined
+      ? { LC_ALL: 'en_US.UTF-8' }
+      : {}),
+  };
+}
+
 export function runtimeEnvironment(executable: string): NodeJS.ProcessEnv {
   let environment: NodeJS.ProcessEnv = Object.fromEntries(
     Object.entries(process.env).filter(
@@ -139,6 +183,12 @@ export function runtimeEnvironment(executable: string): NodeJS.ProcessEnv {
     // omits. Render headlessly so output never depends on the host session.
     environment.QT_QPA_PLATFORM = 'offscreen';
   }
+  const bundle =
+    process.platform === 'darwin' && isMelt
+      ? macAppBundleOf(executable)
+      : undefined;
+  if (bundle !== undefined)
+    Object.assign(environment, macBundleMeltEnvironment(bundle, environment));
   if (process.platform === 'win32' && isMelt) {
     // Desktop MCP hosts can inject Qt/MLT paths for their own runtime. Passing
     // those paths to Kdenlive's melt.exe can load an incompatible plugin or DLL

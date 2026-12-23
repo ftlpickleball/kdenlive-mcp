@@ -14,6 +14,13 @@
     "linux": {
       "mlt": ">=7.22",
       "ffmpeg": ">=6.1"
+    },
+    "macos": {
+      "status": "alpha",
+      "arch": "arm64",
+      "kdenlive": "26.12",
+      "mlt": "7.43.0",
+      "ffmpeg": "9.1"
     }
   },
   "requiredExecutables": ["melt", "ffmpeg", "ffprobe"],
@@ -29,7 +36,9 @@
     "FFMPEG_PATH/FFPROBE_PATH/MELT_PATH",
     "KDENLIVE_ROOT/MLT_ROOT",
     "standard Kdenlive installation directories",
-    "APPDIR and Linux system prefixes",
+    "APPDIR",
+    "macOS Kdenlive.app bundles and /opt/homebrew",
+    "Unix system prefixes",
     "PATH"
   ]
 }
