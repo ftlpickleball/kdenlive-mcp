@@ -7,8 +7,7 @@ outputs using the Kdenlive/MLT and FFmpeg installation already on your computer.
 
 > This is a fork of [AMMIROSOH/Kdenlive-mcp](https://github.com/AMMIROSOH/Kdenlive-mcp)
 > that uses Bun instead of pnpm for dependency management and scripts. The server
-> itself still runs on Node.js. This fork (ftlpickleball) adds alpha macOS
-> support.
+> itself still runs on Node.js.
 
 > Public preview: Milestones 0-4, 6, and 7 are implemented. Local AI analysis
 > (Milestone 5) remains planned and unavailable.
@@ -51,7 +50,7 @@ kdenlive-mcp --doctor
 Linux, or macOS (alpha, Apple silicon, with Kdenlive.app installed):
 
 ```sh
-git clone https://github.com/ftlpickleball/kdenlive-mcp.git
+git clone https://github.com/felixkarevo/kdenlive-mcp.git
 cd kdenlive-mcp
 ./scripts/install.sh
 ~/.local/share/kdenlive-mcp/kdenlive-mcp-*/kdenlive-mcp --doctor
